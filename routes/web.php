@@ -45,11 +45,6 @@ Route::get('/scan-proxy', function () {
 
     return $response->json();
 });
-Route::get('/report/alcohol/export', [ReportController::class, 'export'])
-    ->name('report.alcohol.export');
-Route::get('/report/alcohol/pdf', [ReportController::class, 'exportPdf'])
-    ->name('report.alcohol.pdf');
-
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::get('/test-receipt/{id}', [HistoriesController::class, 'receipt'])->name('test.receipt');
@@ -196,6 +191,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/admin/access', [RoleController::class, 'dashboard'])->name('access.dashboard')
         ->middleware('permission:list permissions');
+    Route::get('/report/alcohol/export', [ReportController::class, 'export'])
+        ->name('report.alcohol.export');
+    Route::get('/report/alcohol/pdf', [ReportController::class, 'exportPdf'])
+        ->name('report.alcohol.pdf');
     Route::get('/report', [ReportController::class, 'report'])->name('report.report')
         ->middleware('permission:access reports');
     Route::resource('/admin/roles', RoleController::class)->names('admin.roles');

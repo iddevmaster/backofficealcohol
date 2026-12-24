@@ -137,15 +137,6 @@
                     </div>
                 </div>
             </form>
-
-            <!-- Demo Credentials -->
-            <div class="mt-8 p-4 bg-slate-50 rounded-lg border border-slate-200">
-                <h3 class="text-sm font-medium text-slate-700 mb-2">ข้อมูลทดสอบ:</h3>
-                <div class="space-y-1 text-xs text-slate-600">
-                    <p><strong>Admin:</strong> superadmin / 12345678</p>
-                    <p><strong>Staff:</strong> editor / 12345678</p>
-                </div>
-            </div>
         </div>
 
         <!-- Footer -->

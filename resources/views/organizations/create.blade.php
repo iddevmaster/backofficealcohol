@@ -1,5 +1,5 @@
 <x-app-layout>
-<h1 class="text-xl font-semibold mb-4">เพิ่มแผนก</h1>
+<h1 class="text-xl font-semibold mb-4">เพิ่มบริษัท</h1>
 <form action="{{ route('organizations.store') }}" method="post" class="bg-white p-6 rounded-lg border max-w-3xl mx-auto">
   @include('organizations._form', ['organization' => new \App\Models\Organization()])
   <div class="mt-6 flex gap-2">

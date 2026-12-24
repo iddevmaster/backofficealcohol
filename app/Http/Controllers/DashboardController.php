@@ -10,7 +10,7 @@ use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $today = Carbon::today();
         $user = auth()->user();
@@ -22,7 +22,9 @@ class DashboardController extends Controller
         $testHistoryQuery = TestHistory::query();
 
         // Apply Org Filter if applicable
-        if ($orgId) {
+        // ผู้ใช้ที่ไม่ใช่ผู้ดูแลและไม่มีบริษัท ต้องไม่เห็นข้อมูลของใครเลย
+        if ($orgId || !$user->hasRole(['super-admin', 'admin'])) {
+            $orgId = $orgId ?: 0;
             $employeeQuery->where('org_id', $orgId);
             
             // Devices don't have org_id directly, we map via OrgDevice
@@ -72,7 +74,10 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        $stats = $this->statistics($request, clone $testHistoryQuery);
+
         return view('dashboard', compact(
+            'stats',
             'totalEmployees',
             'activeDevices',
             'totalTestsToday',
@@ -81,5 +86,71 @@ class DashboardController extends Controller
             'recentInfractions',
             'deviceHealth'
         ));
+    }
+
+    /**
+     * สถิติตามช่วงที่เลือก: จำนวนการทดสอบต่อวัน อัตราผลเป็นศูนย์ และผู้มีผลเกินกำหนด
+     * เลือกเป็นเดือนหรือช่วงวันที่ ถ้าไม่เลือกจะใช้เดือนปัจจุบัน
+     */
+    private function statistics(Request $request, $query): array
+    {
+        $filters = $request->validate([
+            'month' => 'nullable|date_format:Y-m',
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date',
+        ]);
+
+        $from = $filters['date_from'] ?? null;
+        $to = $filters['date_to'] ?? null;
+        $month = $filters['month'] ?? null;
+
+        if (!$from && !$to) {
+            $start = Carbon::createFromFormat('Y-m-d', ($month ?: now()->format('Y-m')).'-01');
+            $from = $start->toDateString();
+            $to = $start->endOfMonth()->toDateString();
+        }
+
+        $rows = $query->with('employee')
+            ->when($from, fn($q) => $q->whereDate('testing_date', '>=', $from))
+            ->when($to, fn($q) => $q->whereDate('testing_date', '<=', $to))
+            ->get();
+
+        $total = $rows->count();
+        $zero = $rows->where('alcohol_level', '<=', 0)->count();
+
+        $daily = $rows
+            ->groupBy(fn($row) => Carbon::parse($row->testing_date)->toDateString())
+            ->map(fn($day, $date) => [
+                'date' => $date,
+                'total' => $day->count(),
+                'zero' => $day->where('alcohol_level', '<=', 0)->count(),
+                'over' => $day->where('alcohol_level', '>', 0)->count(),
+            ])
+            ->sortKeys()
+            ->values();
+
+        $over = $rows->where('alcohol_level', '>', 0)
+            ->groupBy('tester_id')
+            ->map(fn($tests) => [
+                'emp_id' => $tests->first()->employee?->emp_id ?? '-',
+                'name' => $tests->first()->employee
+                    ? $tests->first()->employee->first_name.' '.$tests->first()->employee->last_name
+                    : 'ไม่ทราบชื่อ',
+                'times' => $tests->count(),
+                'max' => round((float) $tests->max('alcohol_level'), 2),
+            ])
+            ->sortByDesc('max')
+            ->values();
+
+        return [
+            'month' => $month,
+            'from' => $from,
+            'to' => $to,
+            'total' => $total,
+            'zero' => $zero,
+            'zeroRate' => $total ? round($zero * 100 / $total, 1) : 0.0,
+            'daily' => $daily,
+            'over' => $over,
+        ];
     }
 }

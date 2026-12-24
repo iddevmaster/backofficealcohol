@@ -130,8 +130,15 @@ class ReportController extends Controller
 
     public function export(Request $request)
     {
+        $filters = $request->all();
+
+        // ผู้ใช้ของบริษัทส่งออกได้เฉพาะข้อมูลบริษัทตัวเอง (-1 = ไม่มีบริษัท จึงไม่มีข้อมูล)
+        if (!$request->user()->hasRole(['super-admin', 'admin'])) {
+            $filters['org_id'] = $request->user()->org_id ?: -1;
+        }
+
         return Excel::download(
-            new AlcoholReportExport($request->all()),
+            new AlcoholReportExport($filters),
             'alcohol_report_' . now()->format('Ymd_His') . '.xlsx'
         );
     }

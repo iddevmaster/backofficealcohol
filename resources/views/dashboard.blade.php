@@ -153,6 +153,8 @@
         </div>
     </div>
 
+    @include('dashboard.statistics')
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {

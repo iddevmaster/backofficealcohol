@@ -23,11 +23,22 @@
     {{-- Filter Form --}}
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
       <form method="GET" action="{{ route('histories.index') }}">
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">ค้นหา</label>
-            <input type="text" name="q" value="{{ request('q') }}" placeholder="ชื่อพนักงาน / รหัส / SN"
+            <input type="text" name="q" value="{{ request('q') }}" placeholder="ชื่อพนักงาน / รหัสพนักงาน / SN"
               class="w-full rounded-xl border-slate-300 focus:border-indigo-500 focus:ring-indigo-500">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">สาขา</label>
+            <select name="brn_id"
+              class="w-full rounded-xl border-slate-300 focus:border-indigo-500 focus:ring-indigo-500">
+              <option value="">ทั้งหมด</option>
+              @foreach($branches as $branch)
+                <option value="{{ $branch->id }}" @selected(request('brn_id') == $branch->id)>{{ $branch->name }}</option>
+              @endforeach
+            </select>
           </div>
 
           <div>
@@ -114,7 +125,7 @@
                   <div class="font-medium text-slate-800">
                     {{ $employee ? $employee->first_name . ' ' . $employee->last_name : 'ไม่ทราบชื่อ' }}
                   </div>
-                  <div class="text-xs text-slate-500">{{ $employee->user_code ?? '-' }}</div>
+                  <div class="text-xs text-slate-500">{{ $employee->emp_id ?? '-' }}</div>
                 </td>
 
                 <td class="px-4 py-3">
@@ -186,7 +197,7 @@
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
-                    <p class="text-slate-500 text-lg font-medium">ไม่พบข้อมูลประวัติการทดสอบ</p>
+                    <p class="text-slate-500 text-lg font-medium">{{ request()->hasAny(['q', 'brn_id', 'date_from', 'date_to', 'status']) ? 'ไม่พบข้อมูลที่ค้นหา' : 'ไม่พบข้อมูลประวัติการทดสอบ' }}</p>
                     <p class="text-slate-400 text-sm">ลองเปลี่ยนเงื่อนไขการค้นหาหรือเพิ่มข้อมูลใหม่</p>
                   </div>
                 </td>

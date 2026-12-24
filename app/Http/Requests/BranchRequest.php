@@ -2,10 +2,19 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasSdsError;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class BranchRequest extends FormRequest
 {
+    use HasSdsError;
+
+    protected function sdsSubject(): string
+    {
+        return 'สาขา';
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -23,13 +32,20 @@ class BranchRequest extends FormRequest
     {
          return [
             'brn_id'      => ['nullable','string','max:50'/*, Rule::unique('branches','brn_id')->ignore($id)*/],
-            'name'        => ['required','string','max:255'],
+            'name'        => ['required','string','max:255', Rule::unique('branches','name')
+                                ->where('org_id', $this->input('org_id'))
+                                ->ignore($this->route('branch')?->id)],
             'address'     => ['required','string','max:500'],
             'tambon_id'   => ['required','integer'],
             'amphur_id'   => ['required','integer'],
             'province_id' => ['required','integer'],
             'org_id'      => ['required','string','max:50'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['name.unique' => 'ชื่อสาขาซ้ำ'];
     }
 
         public function attributes(): array

@@ -2,11 +2,19 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasSdsError;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class DeviceRequest extends FormRequest
 {
+    use HasSdsError;
+
+    protected function sdsSubject(): string
+    {
+        return 'เครื่องเป่าแอลกอฮอล์';
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -66,6 +74,7 @@ class DeviceRequest extends FormRequest
     {
         return [
             'pi_mac_address.regex' => 'รูปแบบ MAC address ไม่ถูกต้อง (ตัวอย่าง: AA:BB:CC:DD:EE:FF)',
+            'serial_num.unique' => 'หมายเลขเครื่องซ้ำ',
         ];
     }
 

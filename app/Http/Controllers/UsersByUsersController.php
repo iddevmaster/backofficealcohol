@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Http\Requests\UserRequest;
@@ -12,6 +13,8 @@ use App\Models\Role;
 
 class UsersByUsersController extends Controller
 {
+    use ScopesToCompany;
+
     /**
      * Display a listing of the resource.
      */
@@ -55,6 +58,8 @@ $users = User::query()
 
     public function store(UserRequest $request)
     {
+        $this->ensureOwnCompany($request->validated('org_id'));
+        abort_if($this->isCompanyUser() && !Role::where('org_id', auth()->user()->org_id)->whereKey($request->validated('role_id'))->exists(), 403);
         $data = $request->validated();
         $data['status'] = 1;
 
@@ -65,11 +70,15 @@ $users = User::query()
 
     public function show(User $user)
     {
+        $this->ensureOwnCompany($user->org_id);
+        abort_if($this->isCompanyUser() && $user->hasRole(['super-admin', 'admin']), 403);
         return view('usersUser.show', compact('user'));
     }
 
     public function edit(User $user)
     {
+        $this->ensureOwnCompany($user->org_id);
+        abort_if($this->isCompanyUser() && $user->hasRole(['super-admin', 'admin']), 403);
 
    
        $orgId = auth()->user()->org_id ?? null;
@@ -84,6 +93,10 @@ $users = User::query()
 
     public function update(UserRequest $request, User $user)
     {
+        $this->ensureOwnCompany($user->org_id);
+        abort_if($this->isCompanyUser() && $user->hasRole(['super-admin', 'admin']), 403);
+        $this->ensureOwnCompany($request->validated('org_id'));
+        abort_if($this->isCompanyUser() && !Role::where('org_id', auth()->user()->org_id)->whereKey($request->validated('role_id'))->exists(), 403);
         $data = $request->validated();
         $data['status'] = $request->boolean('status');
 
@@ -99,6 +112,8 @@ $users = User::query()
 
     public function destroy(User $user)
     {
+        $this->ensureOwnCompany($user->org_id);
+        abort_if($this->isCompanyUser() && $user->hasRole(['super-admin', 'admin']), 403);
         $user->delete();
         return redirect()->route('usersUser.index')->with('success','ลบผู้ใช้สำเร็จ');
     }

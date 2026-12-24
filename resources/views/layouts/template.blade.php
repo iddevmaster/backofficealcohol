@@ -29,6 +29,17 @@
             <!-- Breadcrumb -->
             @include('template.breadcrumb')
 
+           @if($errors->has('sds'))
+               <div class="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+                   <p class="font-semibold">{{ $errors->first('sds') }}</p>
+                   <ul class="list-disc pl-5 mt-1">
+                       @foreach(collect($errors->getMessages())->except('sds')->flatten() as $message)
+                           <li>{{ $message }}</li>
+                       @endforeach
+                   </ul>
+               </div>
+           @endif
+
            {{ $slot }}
             
         </div>

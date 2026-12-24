@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use App\Http\Requests\DepartmentRequest;
 use App\Models\Branches;
 use App\Models\Department;
@@ -15,6 +16,8 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class DepartmentController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
@@ -71,6 +74,8 @@ class DepartmentController extends Controller implements HasMiddleware
 
     public function store(DepartmentRequest $request): RedirectResponse
     {
+        $this->ensureOwnCompany(Branches::find($request->validated('brn_id'))?->org_id);
+
         $data = $request->validated();
 
         // ดึงสาขาเพื่อหา org_id
@@ -78,13 +83,15 @@ class DepartmentController extends Controller implements HasMiddleware
         $org = Organization::findOrFail($branch->org_id);
         $orgCode = $org->org_code;
 
-        // นับจำนวนแผนกที่มีอยู่แล้วในองค์กรนี้ (ผ่านสาขา)
-        $count = Department::whereHas('branches', function ($q) use ($org) {
+        // เลขลำดับถัดจากรหัสสูงสุดของบริษัท (นับจำนวนอย่างเดียวจะได้รหัสซ้ำหลังลบฝ่าย)
+        $last = Department::whereHas('branches', function ($q) use ($org) {
             $q->where('org_id', $org->id);
-        })->count();
+        })->pluck('dpm_id')
+            ->map(fn($code) => preg_match('/D(\d+)$/', $code, $m) ? (int) $m[1] : 0)
+            ->max();
 
         // เจน dpm_id: org_code + D + ลำดับ (IDDD001)
-        $data['dpm_id'] = $orgCode . 'D' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+        $data['dpm_id'] = $orgCode . 'D' . str_pad($last + 1, 3, '0', STR_PAD_LEFT);
 
         Department::create($data);
         return redirect()->route('departments.index')->with('success', 'บันทึกข้อมูลสำเร็จ');
@@ -92,11 +99,13 @@ class DepartmentController extends Controller implements HasMiddleware
 
     public function show(Department $department): View
     {
+        $this->ensureOwnCompany($department->branches?->org_id);
         return view('departments.show', compact('department'));
     }
 
     public function edit(Department $department): View
     {
+        $this->ensureOwnCompany($department->branches?->org_id);
         $user = auth()->user();
         $isAdmin = $user->hasRole(['super-admin', 'admin']);
 
@@ -110,12 +119,15 @@ class DepartmentController extends Controller implements HasMiddleware
 
     public function update(DepartmentRequest $request, Department $department): RedirectResponse
     {
+        $this->ensureOwnCompany($department->branches?->org_id);
+        $this->ensureOwnCompany(Branches::find($request->validated('brn_id'))?->org_id);
         $department->update($request->validated());
         return redirect()->route('departments.index')->with('success', 'อัปเดตข้อมูลสำเร็จ');
     }
 
     public function destroy(Department $department): RedirectResponse
     {
+        $this->ensureOwnCompany($department->branches?->org_id);
         $department->delete();
         return redirect()->route('departments.index')->with('success', 'ลบข้อมูลสำเร็จ');
     }

@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use Illuminate\Http\Request;
 use App\Models\{Role, Permission, User};
 use App\Http\Requests\RoleRequest;
 
 class RoleUserController extends Controller
 {
+    use ScopesToCompany;
+
     /**
      * Display a listing of the resource.
      */
@@ -37,12 +40,17 @@ class RoleUserController extends Controller
         $data = $request->validated();
         $perms = $data['permissions'] ?? [];
         unset($data['permissions']);
+        if ($this->isCompanyUser()) {
+            $data['org_id'] = auth()->user()->org_id;
+            $perms = array_values(array_intersect($perms, auth()->user()->getAllPermissions()->pluck('id')->all()));
+        }
         $role = Role::create($data);
         if ($perms) $role->permissions()->sync($perms);
         return redirect()->route('rolesUser.index')->with('success','สร้าง Role สำเร็จ');
     }
 
     public function show(Role $role) {
+        $this->ensureOwnCompany($role->org_id);
         $role->load('permissions');
        
         return view('rolesUser.show', compact('role'));
@@ -65,10 +73,16 @@ class RoleUserController extends Controller
     }
 
     public function update(RoleRequest $request, Role $role) {
+        $this->ensureOwnCompany($role->org_id);
     
         $data = $request->validated();
         $perms = $data['permissions'] ?? [];
         unset($data['permissions']);
+        if ($this->isCompanyUser()) {
+            $data['org_id'] = $role->org_id;
+            $held = auth()->user()->getAllPermissions()->pluck('id')->all();
+            $perms = array_values(array_merge(array_intersect($perms, $held), array_diff($role->permissions()->pluck('permissions.id')->all(), $held)));
+        }
       
         $role->update($data);
         $role->permissions()->sync($perms);
@@ -78,8 +92,9 @@ class RoleUserController extends Controller
     }
 
     public function destroy(Role $role) {
+        $this->ensureOwnCompany($role->org_id);
         $role->delete();
-        return redirect()->route('roles.index')->with('success','ลบ Role แล้ว');
+        return redirect()->route('rolesUser.index')->with('success','ลบ Role แล้ว');
     }
 
     // มอบ role ให้ผู้ใช้ (ตัวอย่าง)

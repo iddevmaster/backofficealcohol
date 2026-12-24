@@ -542,8 +542,8 @@
           } catch (error) {
             console.error("เกิดข้อผิดพลาด:", error);
             this.scanError = true;
-            this.scanMsg = 'เกิดข้อผิดพลาด: ' + error.message;
-            if (window.Swal) Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: error.message });
+            this.scanMsg = 'ไม่สามารถเพิ่มลายนิ้วมือได้: ' + error.message;
+            if (window.Swal) Swal.fire({ icon: 'error', title: 'ไม่สามารถเพิ่มลายนิ้วมือได้', text: error.message });
           }
         },
 

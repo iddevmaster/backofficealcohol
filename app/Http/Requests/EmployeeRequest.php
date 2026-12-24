@@ -2,11 +2,19 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasSdsError;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class EmployeeRequest extends FormRequest
 {
+    use HasSdsError;
+
+    protected function sdsSubject(): string
+    {
+        return 'พนักงาน';
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use App\Models\Branches;
 use Illuminate\Http\Request;
 use App\Http\Requests\BranchRequest;
@@ -16,6 +17,8 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class BranchesController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
@@ -72,17 +75,21 @@ class BranchesController extends Controller implements HasMiddleware
 
     public function store(BranchRequest $request): RedirectResponse
     {
+        $this->ensureOwnCompany($request->validated('org_id'));
+
         $data = $request->validated();
 
         // ดึงข้อมูลองค์กรเพื่อเอา org_code
         $org = Organization::findOrFail($data['org_id']);
         $orgCode = $org->org_code;
 
-        // นับจำนวนสาขาที่มีอยู่แล้วในองค์กรนี้
-        $count = Branches::where('org_id', $org->id)->count();
+        // เลขลำดับถัดจากรหัสสูงสุด (นับจำนวนอย่างเดียวจะได้รหัสซ้ำหลังลบสาขา)
+        $last = Branches::where('org_id', $org->id)->pluck('brn_id')
+            ->map(fn($code) => preg_match('/B(\d+)$/', $code, $m) ? (int) $m[1] : 0)
+            ->max();
 
         // เจน brn_id: org_code + B + ลำดับ (IDDB001)
-        $data['brn_id'] = $orgCode . 'B' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+        $data['brn_id'] = $orgCode . 'B' . str_pad($last + 1, 3, '0', STR_PAD_LEFT);
 
         Branches::create($data);
         return redirect()->route('branches.index')->with('success', 'บันทึกข้อมูลสาขาสำเร็จ');
@@ -90,11 +97,13 @@ class BranchesController extends Controller implements HasMiddleware
 
     public function show(Branches $branch): View
     {
+        $this->ensureOwnCompany($branch->org_id);
         return view('branches.show', compact('branch'));
     }
 
     public function edit(Branches $branch): View
     {
+        $this->ensureOwnCompany($branch->org_id);
         $user = auth()->user();
         $isAdmin = $user->hasRole(['super-admin', 'admin']);
 
@@ -115,12 +124,15 @@ class BranchesController extends Controller implements HasMiddleware
 
     public function update(BranchRequest $request, Branches $branch): RedirectResponse
     {
+        $this->ensureOwnCompany($branch->org_id);
+        $this->ensureOwnCompany($request->validated('org_id'));
         $branch->update($request->validated());
         return redirect()->route('branches.index')->with('success', 'อัปเดตข้อมูลสาขาสำเร็จ');
     }
 
     public function destroy(Branches $branch): RedirectResponse
     {
+        $this->ensureOwnCompany($branch->org_id);
         $branch->delete();
         return redirect()->route('branches.index')->with('success', 'ลบข้อมูลสาขาสำเร็จ');
     }

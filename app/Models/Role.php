@@ -12,7 +12,12 @@ class Role extends Model
 {
     //
 
-    protected $fillable = ['name', 'guard_name'];
+    protected $fillable = ['name', 'guard_name', 'org_id'];
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'org_id', 'id');
+    }
 
     public function permissions()
     {

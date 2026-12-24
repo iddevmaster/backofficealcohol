@@ -2,11 +2,19 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasSdsError;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class RoleRequest extends FormRequest
 {
+    use HasSdsError;
+
+    protected function sdsSubject(): string
+    {
+        return 'ตำแหน่ง';
+    }
+
   /**
    * Determine if the user is authorized to make this request.
    */
@@ -22,13 +30,19 @@ class RoleRequest extends FormRequest
    */
   public function rules(): array
   {
-    $id = $this->route('roles')?->id;
+    $id = $this->route('role')?->id;
     $guard = $this->input('guard_name', 'web');
     return [
-      'name' => ['required', 'string', 'max:191'],
+      'name' => ['required', 'string', 'max:191', Rule::unique('roles', 'name')->where('guard_name', $guard)->ignore($id)],
+      'org_id' => ['nullable', 'exists:organizations,id'],
       'guard_name' => ['required', 'string', 'max:50'],
       'permissions' => ['sometimes', 'array'],
       'permissions.*' => ['integer', 'exists:permissions,id'],
     ];
+  }
+
+  public function messages(): array
+  {
+    return ['name.unique' => 'ชื่อตำแหน่งซ้ำ'];
   }
 }

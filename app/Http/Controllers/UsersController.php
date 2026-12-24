@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Http\Requests\UserRequest;
@@ -15,6 +16,8 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class UsersController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
@@ -39,21 +42,22 @@ class UsersController extends Controller implements HasMiddleware
 
         $users = User::query()
             ->with('role', 'organize') // ผูก role มาพร้อมกัน ป้องกัน N+1
+            ->when($this->isCompanyUser(), fn($qr) => $qr->where('org_id', auth()->user()->org_id ?: 0))
             ->when($q, function ($qr) use ($q) {
                 $qr->where(function ($w) use ($q) {
                     $w->where('username', 'like', "%{$q}%")
                         ->orWhere('first_name', 'like', "%{$q}%")
                         ->orWhere('last_name', 'like', "%{$q}%")
                         ->orWhere('role_id', 'like', "%{$q}%")
-                        ->orWhere('org_id', 'like', "%{$q}%");
-                })
-                    // ค้นหาจากชื่่อ role ด้วย
-                    ->orWhereHas('role', function ($r) use ($q) {
-                        $r->where('name', 'like', "%{$q}%");
-                    })
-                    ->orWhereHas('organize', function ($s) use ($q) {
-                        $s->where('name', 'like', "%{$q}%");
-                    });
+                        ->orWhere('org_id', 'like', "%{$q}%")
+                        // ค้นหาจากชื่่อ role ด้วย
+                        ->orWhereHas('role', function ($r) use ($q) {
+                            $r->where('name', 'like', "%{$q}%");
+                        })
+                        ->orWhereHas('organize', function ($s) use ($q) {
+                            $s->where('name', 'like', "%{$q}%");
+                        });
+                });
             })
             ->latest('id')
             ->paginate(10)
@@ -68,12 +72,31 @@ class UsersController extends Controller implements HasMiddleware
         return $role->name;
     }
 
+    /** ตำแหน่งที่ผู้ใช้คนนี้มอบให้เจ้าหน้าที่ได้ */
+    private function assignableRoles()
+    {
+        return Role::query()->when($this->isCompanyUser(), fn($query) => $query
+            ->whereNotIn('name', ['super-admin', 'admin'])
+            ->where(fn($w) => $w->whereNull('org_id')->orWhere('org_id', auth()->user()->org_id ?: 0)));
+    }
+
+    private function ensureAssignableRole($roleId): void
+    {
+        abort_if($this->isCompanyUser() && !$this->assignableRoles()->whereKey($roleId)->exists(), 403);
+    }
+
+    private function ensureManageable(User $user): void
+    {
+        $this->ensureOwnCompany($user->org_id);
+        abort_if($this->isCompanyUser() && $user->hasRole(['super-admin', 'admin']), 403);
+    }
+
     public function create()
     {
 
         return view('users.create', [
-            'roles' => Role::orderBy('name')->get(),
-            'orgs' => Organization::orderBy('id')->get(),
+            'roles' => $this->assignableRoles()->orderBy('name')->get(),
+            'orgs' => Organization::when($this->isCompanyUser(), fn($q) => $q->where('id', auth()->user()->org_id ?: 0))->orderBy('id')->get(),
             'departments' => Department::orderBy('name')->get(),
             'prefixs' => Prefixes::orderBy('id')->get(),
         ]);
@@ -81,6 +104,9 @@ class UsersController extends Controller implements HasMiddleware
 
     public function store(UserRequest $request)
     {
+        $this->ensureOwnCompany($request->validated('org_id'));
+        $this->ensureAssignableRole($request->validated('role_id'));
+
         $data = $request->validated();
         $data['status'] = 1;
 
@@ -95,16 +121,18 @@ class UsersController extends Controller implements HasMiddleware
 
     public function show(User $user)
     {
+        $this->ensureManageable($user);
         return view('users.show', compact('user'));
     }
 
     public function edit(User $user)
     {
+        $this->ensureManageable($user);
 
         return view('users.edit', [
             'user' => $user,
-            'roles' => Role::orderBy('name')->get(),
-            'orgs' => Organization::orderBy('id')->get(),
+            'roles' => $this->assignableRoles()->orderBy('name')->get(),
+            'orgs' => Organization::when($this->isCompanyUser(), fn($q) => $q->where('id', auth()->user()->org_id ?: 0))->orderBy('id')->get(),
             'departments' => Department::orderBy('name')->get(),
             'prefixs' => Prefixes::orderBy('id')->get(),
         ]);
@@ -112,6 +140,10 @@ class UsersController extends Controller implements HasMiddleware
 
     public function update(UserRequest $request, User $user)
     {
+        $this->ensureManageable($user);
+        $this->ensureOwnCompany($request->validated('org_id'));
+        $this->ensureAssignableRole($request->validated('role_id'));
+
         $data = $request->validated();
         $data['status'] = $request->boolean('status');
 
@@ -121,8 +153,9 @@ class UsersController extends Controller implements HasMiddleware
         }
         $user->update($data);
 
+        // ตำแหน่งใหม่แทนที่ตำแหน่งเดิม ไม่ใช่เพิ่มซ้อน
         if ($user && !empty($request->role_id)) {
-            $user->assignRole($this->getRoleName($request->role_id));
+            $user->syncRoles([$this->getRoleName($request->role_id)]);
         }
 
         return redirect()->route('users.index')->with('success', 'อัปเดตผู้ใช้สำเร็จ');
@@ -130,6 +163,7 @@ class UsersController extends Controller implements HasMiddleware
 
     public function destroy(User $user)
     {
+        $this->ensureManageable($user);
         $user->delete();
         return redirect()->route('users.index')->with('success', 'ลบผู้ใช้สำเร็จ');
     }
@@ -139,6 +173,7 @@ class UsersController extends Controller implements HasMiddleware
      */
     public function toggleStatus(User $user)
     {
+        $this->ensureManageable($user);
         $user->status = !$user->status;
         $user->save();
 

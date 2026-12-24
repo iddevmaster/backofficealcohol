@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use App\Models\Organization;
 use Illuminate\Http\Request;
 use App\Http\Requests\OrganizationRequest;
@@ -11,6 +12,8 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class OrganizationController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
@@ -29,9 +32,10 @@ class OrganizationController extends Controller implements HasMiddleware
     {
         $q = (string) $request->get('q', '');
         $orgs = Organization::query()
-            ->when($q, fn($qr) => $qr->where('name', 'like', "%{$q}%")
+            ->when($this->isCompanyUser(), fn($qr) => $qr->where('id', auth()->user()->org_id ?: 0))
+            ->when($q, fn($qr) => $qr->where(fn($w) => $w->where('name', 'like', "%{$q}%")
                 ->orWhere('org_id', 'like', "%{$q}%")
-                ->orWhere('org_code', 'like', "%{$q}%"))
+                ->orWhere('org_code', 'like', "%{$q}%")))
             ->latest('id')
             ->paginate(10)
             ->withQueryString();
@@ -62,17 +66,20 @@ class OrganizationController extends Controller implements HasMiddleware
 
     public function show(Organization $organization)
     {
+        $this->ensureOwnCompany($organization->id);
         $organization->load(['branches', 'departments']);
         return view('organizations.show', compact('organization'));
     }
 
     public function edit(Organization $organization)
     {
+        $this->ensureOwnCompany($organization->id);
         return view('organizations.edit', compact('organization'));
     }
 
     public function update(OrganizationRequest $request, Organization $organization)
     {
+        $this->ensureOwnCompany($organization->id);
         $data = $request->validated();
 
         // ไม่บังคับแก้ org_id แต่ถ้าฟอร์มว่างให้คงค่าเดิม
@@ -88,6 +95,7 @@ class OrganizationController extends Controller implements HasMiddleware
 
     public function destroy(Organization $organization)
     {
+        $this->ensureOwnCompany($organization->id);
         $organization->delete();
         return redirect()->route('organizations.index')->with('success', 'ลบองค์กรสำเร็จ');
     }

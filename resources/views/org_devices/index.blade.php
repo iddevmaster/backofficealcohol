@@ -74,6 +74,9 @@
                             <th class="px-4 py-2 text-left text-xs font-semibold">#</th>
                             <th class="px-4 py-2 text-left text-xs font-semibold">ชื่ออุปกรณ์</th>
                             <th class="px-4 py-2 text-left text-xs font-semibold">Serial Number</th>
+                            <th class="px-4 py-2 text-left text-xs font-semibold">รุ่น</th>
+                            <th class="px-4 py-2 text-left text-xs font-semibold">สถานะ</th>
+                            <th class="px-4 py-2 text-left text-xs font-semibold">ความพร้อมใช้งาน</th>
                             <th class="px-4 py-2 text-left text-xs font-semibold">องค์กร</th>
                             <th class="px-4 py-2 text-left text-xs font-semibold">สาขา</th>
                             <th class="px-4 py-2 text-left text-xs font-semibold">หมายเหตุ</th>
@@ -88,6 +91,23 @@
                                     {{ ($devices->currentPage() - 1) * $devices->perPage() + $idx + 1 }}</td>
                                 <td class="px-4 py-2 font-semibold">{{ $d->name }}</td>
                                 <td class="px-4 py-2">{{ $d->serial_num }}</td>
+                                @php
+                                    $hardware = $hardwareBySerial->get($d->serial_num);
+                                    // ถือว่าออนไลน์เมื่อเครื่องส่ง heartbeat มาภายใน 5 นาที
+                                    $online = $hardware?->lastseen_at?->gte(now()->subMinutes(5));
+                                @endphp
+                                <td class="px-4 py-2 whitespace-nowrap">{{ $hardware->model ?? '-' }}</td>
+                                <td class="px-4 py-2 whitespace-nowrap">{{ $hardware?->status == 1 ? 'ใช้งาน' : 'ปิดใช้งาน' }}</td>
+                                <td class="px-4 py-2 whitespace-nowrap">
+                                    @if($online)
+                                        <span class="rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-semibold">ออนไลน์</span>
+                                    @else
+                                        <span class="rounded bg-gray-200 text-gray-700 px-2 py-0.5 text-xs font-semibold">ออฟไลน์</span>
+                                        @if($hardware?->lastseen_at)
+                                            <div class="text-xs text-gray-500">ล่าสุด {{ $hardware->lastseen_at->format('d/m/Y H:i') }}</div>
+                                        @endif
+                                    @endif
+                                </td>
                                 <td class="px-4 py-2">{{ $d->organization->name ?? '-' }}</td>
                                 <td class="px-4 py-2">{{ $d->branch->name ?? '-' }}</td>
                                 <td class="px-4 py-2 text-gray-500">{{ $d->note ?? '-' }}</td>

@@ -18,7 +18,7 @@
       </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
       {{-- Roles --}}
       <section class="bg-white rounded-xl shadow border">
         <div class="p-4 border-b flex items-center gap-2">
@@ -35,6 +35,7 @@
               <tr>
                 <th class="px-4 py-2 text-left text-xs font-semibold">ID</th>
                 <th class="px-4 py-2 text-left text-xs font-semibold">Name</th>
+                <th class="px-4 py-2 text-left text-xs font-semibold">บริษัท</th>
                 <th class="px-4 py-2 text-left text-xs font-semibold">Guard</th>
                 <th class="px-4 py-2"></th>
               </tr>
@@ -44,6 +45,7 @@
                 <tr>
                   <td class="px-4 py-2">{{ $r->id }}</td>
                   <td class="px-4 py-2 font-medium">{{ $r->name }}</td>
+                  <td class="px-4 py-2">{{ $r->organization->name ?? 'ส่วนกลาง' }}</td>
                   <td class="px-4 py-2 text-gray-500">{{ $r->guard_name }}</td>
                   <td class="px-4 py-2 text-right whitespace-nowrap">
                     <a href="{{ route('admin.roles.show', $r) }}" class="text-blue-600 hover:text-blue-850 font-medium">ดู</a>
@@ -127,6 +129,17 @@
                   <label class="block text-sm mb-1 font-medium text-gray-700">Name *</label>
                   <input name="name" required class="w-full rounded border-gray-300 focus:border-indigo-500 focus:ring-indigo-500" />
                 </div>
+                @if($orgs->isNotEmpty())
+                <div>
+                  <label class="block text-sm mb-1 font-medium text-gray-700">บริษัท</label>
+                  <select name="org_id" class="w-full rounded border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                    <option value="">ส่วนกลาง</option>
+                    @foreach($orgs as $org)
+                      <option value="{{ $org->id }}">{{ $org->name }}</option>
+                    @endforeach
+                  </select>
+                </div>
+                @endif
                 <div>
                   <label class="block text-sm mb-1 font-medium text-gray-700">Guard *</label>
                   <select name="guard_name" x-model="form.guard" class="w-full rounded border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">

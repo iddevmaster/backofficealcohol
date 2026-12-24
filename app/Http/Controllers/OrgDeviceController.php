@@ -7,6 +7,8 @@ use App\Models\Organization;
 use App\Models\OrgDevice;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
@@ -57,7 +59,9 @@ class OrgDeviceController extends Controller implements HasMiddleware
         $organizations = Organization::orderBy('name')->get();
         $masterDevices = Device::orderBy('serial_num')->get();
 
-        return view('org_devices.index', compact('devices', 'organizations', 'masterDevices', 'q'));
+        $hardwareBySerial = $masterDevices->keyBy('serial_num');
+
+        return view('org_devices.index', compact('devices', 'organizations', 'masterDevices', 'hardwareBySerial', 'q'));
     }
 
     /**
@@ -65,7 +69,7 @@ class OrgDeviceController extends Controller implements HasMiddleware
      */
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
+        $data = $this->validateDevice($request, 'ไม่สามารถเพิ่มเครื่องเป่าแอลกอฮอล์ได้', [
             'name' => 'required|string|max:255',
             'serial_num' => 'required|string|max:255|exists:devices,serial_num|unique:org_devices,serial_num',
             'org_id' => 'required|exists:organizations,id',
@@ -109,7 +113,7 @@ class OrgDeviceController extends Controller implements HasMiddleware
                 'note' => $data['note'] ?? null,
             ]);
         } else {
-            $data = $request->validate([
+            $data = $this->validateDevice($request, 'ไม่สามารถแก้ไขเครื่องเป่าแอลกอฮอล์ได้', [
                 'name' => 'required|string|max:255',
                 'serial_num' => 'required|string|max:255|exists:devices,serial_num|unique:org_devices,serial_num,'.$orgDevice->id,
                 'org_id' => 'required|exists:organizations,id',
@@ -131,6 +135,18 @@ class OrgDeviceController extends Controller implements HasMiddleware
 
         return redirect()->route('org-devices.index')
             ->with('success', 'อัปเดตข้อมูลอุปกรณ์ขององค์กรสำเร็จแล้ว');
+    }
+
+    /** ตรวจข้อมูล ถ้าไม่ผ่านให้แจ้งข้อความตาม SDS เพิ่มจากข้อความรายช่อง */
+    private function validateDevice(Request $request, string $sdsMessage, array $rules, array $messages): array
+    {
+        $validator = Validator::make($request->all(), $rules, $messages);
+
+        if ($validator->fails()) {
+            throw ValidationException::withMessages($validator->errors()->messages() + ['sds' => $sdsMessage]);
+        }
+
+        return $validator->validated();
     }
 
     /**

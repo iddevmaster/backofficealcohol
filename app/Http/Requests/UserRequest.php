@@ -2,11 +2,19 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasSdsError;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UserRequest extends FormRequest
 {
+    use HasSdsError;
+
+    protected function sdsSubject(): string
+    {
+        return 'เจ้าหน้าที่';
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -36,6 +44,11 @@ class UserRequest extends FormRequest
             'phone'      => ['nullable','string','max:30'],
             'status'     => ['nullable'], // จะ map เป็น boolean ใน controller
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['username.unique' => 'ชื่อผู้ใช้ซ้ำ'];
     }
 
     public function attributes(): array

@@ -32,6 +32,14 @@ class LoginRequest extends FormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return [
+            'username.required' => 'กรุณากรอกข้อมูลในช่องนี้',
+            'password.required' => 'กรุณากรอกข้อมูลในช่องนี้',
+        ];
+    }
+
     /**
      * Attempt to authenticate the request's credentials.
      *

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use Illuminate\Http\Request;
 use App\Http\Requests\DepartmentRequest;
 use App\Models\Department;
@@ -11,6 +12,8 @@ use App\Models\Branches;
 
 class DepartmentUserController extends Controller
 {
+    use ScopesToCompany;
+
     /**
      * Display a listing of the resource.
      */
@@ -52,6 +55,7 @@ $departments = Department::with('branches')
 
     public function store(DepartmentRequest $request): RedirectResponse
     {
+        $this->ensureOwnCompany(Branches::find($request->validated('brn_id'))?->org_id);
 
         Department::create($request->validated());
         return redirect()->route('departmentsUser.index')->with('success', 'บันทึกข้อมูลสำเร็จ');
@@ -59,6 +63,7 @@ $departments = Department::with('branches')
 
     public function show(Department $department): View
     {
+        $this->ensureOwnCompany($department->branches?->org_id);
         return view('departmentsUser.show', compact('department'));
     }
 
@@ -76,6 +81,8 @@ $departments = Department::with('branches')
 
     public function update(DepartmentRequest $request, Department $department): RedirectResponse
     {
+        $this->ensureOwnCompany($department->branches?->org_id);
+        $this->ensureOwnCompany(Branches::find($request->validated('brn_id'))?->org_id);
         $department->update($request->validated());
         return redirect()->route('departmentsUser.index')->with('success', 'อัปเดตข้อมูลสำเร็จ');
     }
@@ -84,6 +91,7 @@ $departments = Department::with('branches')
 
     public function destroy(Department $department): RedirectResponse
     {
+        $this->ensureOwnCompany($department->branches?->org_id);
         $department->delete();
         return redirect()->route('departmentsUser.index')->with('success', 'ลบข้อมูลสำเร็จ');
     }

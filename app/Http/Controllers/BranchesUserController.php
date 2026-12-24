@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use App\Models\Branches;
 use Illuminate\Http\Request;
 use App\Http\Requests\BranchRequest;
@@ -11,6 +12,8 @@ use App\Models\Organization;
 
 class BranchesUserController extends Controller
 {
+    use ScopesToCompany;
+
     /**
      * Display a listing of the resource.
      */
@@ -41,12 +44,14 @@ class BranchesUserController extends Controller
 
     public function store(BranchRequest $request): RedirectResponse
     {
+        $this->ensureOwnCompany($request->validated('org_id'));
         Branches::create($request->validated());
         return redirect()->route('branchesUser.index')->with('success','บันทึกข้อมูลสาขาสำเร็จ');
     }
 
     public function show(Branches $branch): View
     {
+        $this->ensureOwnCompany($branch->org_id);
         return view('branchesUser.show', compact('branch'));
     }
 
@@ -78,12 +83,15 @@ class BranchesUserController extends Controller
 
     public function update(BranchRequest $request, Branches $branch): RedirectResponse
     {
+        $this->ensureOwnCompany($branch->org_id);
+        $this->ensureOwnCompany($request->validated('org_id'));
         $branch->update($request->validated());
         return redirect()->route('branchesUser.index')->with('success','อัปเดตข้อมูลสาขาสำเร็จ');
     }
 
     public function destroy(Branches $branch): RedirectResponse
     {
+        $this->ensureOwnCompany($branch->org_id);
         $branch->delete();
         return redirect()->route('branchesUser.index')->with('success','ลบข้อมูลสาขาสำเร็จ');
     }

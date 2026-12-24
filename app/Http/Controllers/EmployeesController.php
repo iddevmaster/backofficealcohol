@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use Illuminate\Http\Request;
 use App\Models\{Employee, Branches, Department, Organization, Prefixes};
 
@@ -15,6 +16,8 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class EmployeesController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
@@ -92,12 +95,15 @@ class EmployeesController extends Controller implements HasMiddleware
 
     public function store(EmployeeRequest $request): RedirectResponse
     {
+        $this->ensureOwnCompany($request->validated('org_id'));
+
         $data = $this->validatedData($request);
 
         $org = Organization::findOrFail($data['org_id']);
 
         // Generate Next Employee Number
-        $lastEmployee = Employee::where('org_id', $org->id)->orderByDesc('emp_no')->first();
+        // รวมพนักงานที่ลบแล้ว (soft delete) เพราะรหัสเดิมยังอยู่ในตาราง
+        $lastEmployee = Employee::withTrashed()->where('org_id', $org->id)->orderByDesc('emp_no')->first();
         $nextNo = $lastEmployee ? $lastEmployee->emp_no + 1 : 1;
 
         //  Generate Employee Code
@@ -118,12 +124,14 @@ class EmployeesController extends Controller implements HasMiddleware
 
     public function show(Employee $employee): View
     {
+        $this->ensureOwnCompany($employee->org_id);
         $employee->load(['organization', 'branches', 'department']);
         return view('employees.show', compact('employee'));
     }
 
     public function edit(Employee $employee): View
     {
+        $this->ensureOwnCompany($employee->org_id);
         $user = auth()->user();
         $isAdmin = $user->hasRole(['super-admin', 'admin']);
 
@@ -149,6 +157,9 @@ class EmployeesController extends Controller implements HasMiddleware
 
     public function update(EmployeeRequest $request, Employee $employee): RedirectResponse
     {
+        $this->ensureOwnCompany($employee->org_id);
+        $this->ensureOwnCompany($request->validated('org_id'));
+
         $data = $this->validatedData($request);
 
         if ($request->hasFile('image')) {
@@ -167,6 +178,7 @@ class EmployeesController extends Controller implements HasMiddleware
 
     public function destroy(Employee $employee): RedirectResponse
     {
+        $this->ensureOwnCompany($employee->org_id);
         // ถ้าต้องการลบไฟล์จริง ๆ ตอนลบ (แม้ soft delete) ให้เปิดใช้ 2 บรรทัดนี้:
         // if ($employee->image) Storage::disk('public')->delete($employee->image);
 

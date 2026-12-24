@@ -13,6 +13,7 @@ use App\Models\Department;
 use App\Models\Device;
 use App\Models\Organization;
 use App\Models\Prefixes;
+use App\Models\Branches;
 use App\Models\Employee;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
@@ -42,16 +43,41 @@ class HistoriesController extends Controller implements HasMiddleware
         $dateFrom = $request->get('date_from');
         $dateTo = $request->get('date_to');
         $status = $request->get('status');
+        $brnId = $request->get('brn_id');
 
-        $query = TestHistory::with('employee');
+        // ผู้ใช้ของบริษัทเห็นเฉพาะข้อมูลบริษัทตัวเอง
+        $user = $request->user();
+        $isAdmin = $user->hasRole(['super-admin', 'admin']);
+
+        $query = TestHistory::with('employee')
+            ->when(!$isAdmin, fn($qq) => $qq->where('org_id', $user->org_id ?: 0));
+
+        $branches = Branches::query()
+            ->when(!$isAdmin, fn($qq) => $qq->where('org_id', $user->org_id ?: 0))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        if ($brnId) {
+            // ประวัติเก่าบางรายการไม่มี brn_id ให้ยึดสาขาของพนักงานแทน
+            $query->where(function ($query) use ($brnId) {
+                $query->where('brn_id', $brnId)
+                    ->orWhere(function ($query) use ($brnId) {
+                        $query->whereNull('brn_id')
+                            ->whereHas('employee', fn($e) => $e->where('brn_id', $brnId));
+                    });
+            });
+        }
 
         if ($q) {
             $query->where(function ($query) use ($q) {
                 $query->where('device_sn', 'like', "%$q%")
                     ->orWhereHas('employee', function ($query) use ($q) {
-                        $query->where('first_name', 'like', "%$q%")
-                            ->orWhere('last_name', 'like', "%$q%")
-                            ->orWhere('user_code', 'like', "%$q%");
+                        // พิมพ์ "ชื่อ นามสกุล" ได้: ทุกคำต้องตรงกับชื่อ นามสกุล หรือรหัสพนักงาน
+                        foreach (preg_split('/\s+/u', trim($q), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                            $query->where(fn($w) => $w->where('first_name', 'like', "%$word%")
+                                ->orWhere('last_name', 'like', "%$word%")
+                                ->orWhere('emp_id', 'like', "%$word%"));
+                        }
                     });
             });
         }
@@ -77,6 +103,7 @@ class HistoriesController extends Controller implements HasMiddleware
         return view('testhistorys.index', compact(
             'test',
             'q',
+            'branches',
         ));
     }
 

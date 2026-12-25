@@ -1,5 +1,5 @@
 <x-app-layout>
-<h1 class="text-xl font-semibold mb-4">แก้ไขสาขา</h1>
+<h1 class="text-xl font-semibold mb-4">แก้ไขบริษัท</h1>
 <form action="{{ route('organizations.update', $organization) }}" method="post" class="bg-white p-6 rounded-lg border max-w-3xl mx-auto">
   @csrf @method('PUT')
   @include('organizations._form', ['organization' => $organization])

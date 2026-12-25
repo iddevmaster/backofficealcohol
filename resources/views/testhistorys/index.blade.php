@@ -172,7 +172,13 @@
                           d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                     </a>
-                    <form action="{{ route('histories.destroy', $row->id) }}" method="POST" class="inline">
+                    @can('edit histories')
+                      <a href="{{ route('histories.edit', \App\Helpers\HashidsHelper::encode($row->id)) }}"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition text-xs font-semibold"
+                        title="แก้ไข">แก้ไข</a>
+                    @endcan
+                    @can('delete histories')
+                    <form action="{{ route('histories.destroy', \App\Helpers\HashidsHelper::encode($row->id)) }}" method="POST" class="inline">
                       @csrf
                       @method('DELETE')
                       <button type="submit"
@@ -185,6 +191,7 @@
                         </svg>
                       </button>
                     </form>
+                    @endcan
                   </div>
                 </td>
               </tr>

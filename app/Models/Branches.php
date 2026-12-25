@@ -19,7 +19,16 @@ class Branches extends Model
     ];
 
 
-    
+    /** รหัสสาขาถัดไปของบริษัท เช่น IDDB001 (นับจากรหัสสูงสุด กันรหัสซ้ำหลังลบ) */
+    public static function nextCode(Organization $org): string
+    {
+        $last = static::where('org_id', $org->id)->pluck('brn_id')
+            ->map(fn ($code) => preg_match('/B(\d+)$/', (string) $code, $m) ? (int) $m[1] : 0)
+            ->max();
+
+        return $org->org_code.'B'.str_pad($last + 1, 3, '0', STR_PAD_LEFT);
+    }
+
       public function organize(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'org_id', 'id');

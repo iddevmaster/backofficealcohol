@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
+use App\Models\Branches;
 use App\Models\Device;
+use App\Support\CompanyScope;
 use App\Models\Organization;
 use App\Models\OrgDevice;
 use Illuminate\Http\RedirectResponse;
@@ -15,11 +18,14 @@ use Illuminate\View\View;
 
 class OrgDeviceController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
             new Middleware('permission:list org_devices', only: ['index']),
             new Middleware('permission:create org_devices', only: ['store']),
+            new Middleware('permission:edit org_devices', only: ['update']),
             new Middleware('permission:delete org_devices', only: ['destroy']),
         ];
     }
@@ -56,7 +62,7 @@ class OrgDeviceController extends Controller implements HasMiddleware
             ->withQueryString();
 
         // Get organizations and devices for the add modal select dropdown
-        $organizations = Organization::orderBy('name')->get();
+        $organizations = Organization::when(! $isAdmin, fn ($qq) => $qq->where('id', CompanyScope::id()))->orderBy('name')->get();
         $masterDevices = Device::orderBy('serial_num')->get();
 
         $hardwareBySerial = $masterDevices->keyBy('serial_num');
@@ -86,6 +92,9 @@ class OrgDeviceController extends Controller implements HasMiddleware
             'brn_id.exists' => 'ไม่พบข้อมูลสาขานี้ในระบบ',
         ]);
 
+        $this->ensureOwnCompany($data['org_id']);
+        $this->ensureOwnCompany(Branches::find($data['brn_id'])?->org_id);
+
         OrgDevice::create($data);
 
         return redirect()->route('org-devices.index')
@@ -97,6 +106,8 @@ class OrgDeviceController extends Controller implements HasMiddleware
      */
     public function update(Request $request, OrgDevice $orgDevice): RedirectResponse
     {
+        $this->ensureOwnCompany($orgDevice->org_id);
+
         $user = auth()->user();
         $isAdmin = $user->hasRole(['super-admin', 'admin']);
 
@@ -154,6 +165,7 @@ class OrgDeviceController extends Controller implements HasMiddleware
      */
     public function destroy(OrgDevice $orgDevice): RedirectResponse
     {
+        $this->ensureOwnCompany($orgDevice->org_id);
         $orgDevice->delete();
 
         return redirect()->route('org-devices.index')
@@ -168,6 +180,7 @@ class OrgDeviceController extends Controller implements HasMiddleware
         if (! auth()->user()->can('list org_devices')) {
             abort(403, 'Unauthorized action.');
         }
+        $this->ensureOwnCompany($orgDevice->org_id);
 
         $data = $request->validate([
             'public_pwd' => 'nullable|string|regex:/^[0-9]{6}$/',

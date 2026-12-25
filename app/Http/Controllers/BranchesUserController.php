@@ -45,7 +45,9 @@ class BranchesUserController extends Controller
     public function store(BranchRequest $request): RedirectResponse
     {
         $this->ensureOwnCompany($request->validated('org_id'));
-        Branches::create($request->validated());
+        $data = $request->validated();
+        $data['brn_id'] = Branches::nextCode(Organization::findOrFail($data['org_id']));
+        Branches::create($data);
         return redirect()->route('branchesUser.index')->with('success','บันทึกข้อมูลสาขาสำเร็จ');
     }
 

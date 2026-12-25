@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
+use App\Support\CompanyScope;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Models\{Employee, Branches, Department, Fingerprints, Organization, Prefixes};
@@ -15,6 +17,8 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class FingerController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
@@ -109,15 +113,12 @@ class FingerController extends Controller implements HasMiddleware
 
     public function filteredUsers(Request $request): JsonResponse
     {
-        $user = auth()->user();
-        $isAdmin = $user->hasRole(['super-admin', 'admin']);
-
         $filters = $request->validate([
             'search' => 'nullable|string|max:100'
         ]);
 
         $employees = Employee::query()
-            ->when(!$isAdmin, fn($q) => $q->where('org_id', $user->org_id))
+            ->when($this->isCompanyUser(), fn($q) => $q->where('org_id', CompanyScope::id()))
             ->get();
 
 
@@ -158,15 +159,12 @@ class FingerController extends Controller implements HasMiddleware
 
     public function filteredUsersFromHm(Request $request): JsonResponse
     {
-        $user = auth()->user();
-        $isAdmin = $user->hasRole(['super-admin', 'admin']);
-
         $filters = $request->validate([
             'search' => 'nullable|string|max:100'
         ]);
 
         $employees = Employee::query()
-            ->when(!$isAdmin, fn($q) => $q->where('org_id', $user->org_id))
+            ->when($this->isCompanyUser(), fn($q) => $q->where('org_id', CompanyScope::id()))
             ->get();
 
 
@@ -189,7 +187,7 @@ class FingerController extends Controller implements HasMiddleware
             $datas[$index]['first_name'] = $employs->first_name;
             $datas[$index]['last_name'] = $employs->last_name;
             $datas[$index]['phone'] = $employs->phone;
-            $datas[$index]['enrolled'] = 3;
+            $datas[$index]['enrolled'] = $fingerNos->count();
             $datas[$index]['fingers'] = $fingerNos;
 
         }
@@ -209,6 +207,8 @@ class FingerController extends Controller implements HasMiddleware
     {
         //
         // \Log::info($request->all());
+
+        $this->ensureEmployee($request->id);
 
         try {
             $current = Carbon::now();
@@ -237,11 +237,8 @@ class FingerController extends Controller implements HasMiddleware
 
     public function checkFinger(Request $request): JsonResponse
     {
-        $user = auth()->user();
-        $isAdmin = $user->hasRole(['super-admin', 'admin']);
-
-        $employees = Employee::where('user_code', $request->user_code)
-            ->when(!$isAdmin, fn($q) => $q->where('org_id', $user->org_id))
+        $employees = Employee::where('emp_id', $request->input('emp_id', $request->user_code))
+            ->when($this->isCompanyUser(), fn($q) => $q->where('org_id', CompanyScope::id()))
             ->limit(1)
             ->get();
         if (count($employees) > 0) {
@@ -269,7 +266,7 @@ class FingerController extends Controller implements HasMiddleware
             $datas[$index]['first_name'] = $employs->first_name;
             $datas[$index]['last_name'] = $employs->last_name;
             $datas[$index]['phone'] = $employs->phone;
-            $datas[$index]['enrolled'] = 3;
+            $datas[$index]['enrolled'] = $fingerNos->count();
             $datas[$index]['fingers'] = $fingerNos;
 
         }
@@ -285,10 +282,17 @@ class FingerController extends Controller implements HasMiddleware
     }
 
 
+    private function ensureEmployee($employeeId): void
+    {
+        $this->ensureOwnCompany(Employee::withTrashed()->find($employeeId)?->org_id);
+    }
+
     public function delfingerall(Request $request): JsonResponse
     {
         //
 
+
+        $this->ensureEmployee($request->id);
 
         $datas = [];
         Fingerprints::where('emp_id', $request->id)->delete();
@@ -300,6 +304,8 @@ class FingerController extends Controller implements HasMiddleware
 
     public function delfingerone(Request $request): JsonResponse
     {
+        $this->ensureEmployee(Fingerprints::find($request->id)?->emp_id);
+
         Fingerprints::where('id', $request->id)->delete();
         return response()->json([
             'success' => true,

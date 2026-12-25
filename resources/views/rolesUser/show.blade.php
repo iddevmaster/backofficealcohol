@@ -3,7 +3,7 @@
 <div class="bg-white rounded-xl shadow p-4 space-y-2">
   <div><b>Name:</b> {{ $role->name }}</div>
   <div><b>Guard:</b> {{ $role->guard_name }}</div>
-  <div><b>Org:</b> {{ $role->org_id }}</div>
+  <div><b>Org:</b> {{ $role->organization?->name ?? 'ส่วนกลาง' }}</div>
   <div class="pt-2">
     <b>Permissions ({{ $role->permissions->count() }}):</b>
     <ul class="list-disc pl-6">

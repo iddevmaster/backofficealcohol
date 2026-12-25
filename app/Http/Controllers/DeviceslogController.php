@@ -19,7 +19,7 @@ class DeviceslogController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:list deviceslog', only: ['index']),
+            new Middleware('permission:list deviceslog'),
         ];
     }
 

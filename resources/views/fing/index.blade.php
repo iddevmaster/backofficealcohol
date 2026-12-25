@@ -668,4 +668,34 @@
     }
   </script>
 
+  <script>
+    // กล่องข้อความแจ้งผลการบันทึก/ลบลายนิ้วมือ (ไม่พึ่งไลบรารีภายนอก)
+    window.Swal = window.Swal || {
+      fire({ icon, title, text, timer }) {
+        const overlay = document.createElement('div');
+        overlay.setAttribute('role', 'alertdialog');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4)';
+        const box = document.createElement('div');
+        box.style.cssText = 'background:#fff;border-radius:12px;padding:24px;min-width:280px;max-width:90vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)';
+        const add = (tag, value, css) => {
+          if (!value) return null;
+          const el = document.createElement(tag);
+          el.textContent = value;
+          el.style.cssText = css;
+          box.appendChild(el);
+          return el;
+        };
+        add('div', icon === 'success' ? '✓' : '✕', `font-size:40px;color:${icon === 'success' ? '#16a34a' : '#dc2626'}`);
+        add('div', title, 'font-size:18px;font-weight:600;margin-top:4px');
+        add('div', text, 'margin-top:8px;color:#475569');
+        const ok = add('button', 'ตกลง', 'margin-top:16px;padding:6px 24px;border-radius:8px;background:#4f46e5;color:#fff');
+        const close = () => overlay.remove();
+        ok.addEventListener('click', close);
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+        if (timer) setTimeout(close, timer);
+      }
+    };
+  </script>
+
 </x-app-layout>

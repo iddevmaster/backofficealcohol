@@ -1,6 +1,9 @@
 <?php
 
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\TambonController;
 use App\Http\Controllers\FingerController;
@@ -11,17 +14,19 @@ Route::get('/provinces', [TambonController::class , 'getProvinces' ]);
 Route::get('/amphoes', [TambonController::class , 'getAmphoes' ]);
 Route::get('/tambons', [TambonController::class , 'getTambons' ]);
 
-Route::get('/filteremploy', [FingerController::class , 'filteredUsers' ]);
+// บริการรุ่นเดิม: ใช้ session ของหน้าเว็บ หรือ Sanctum token อย่างใดอย่างหนึ่ง
+Route::middleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, 'auth:sanctum'])->group(function () {
+    Route::middleware('permission:list finger')->group(function () {
+        Route::get('/filteremploy', [FingerController::class , 'filteredUsers' ]);
+        Route::get('/filteremphm', [FingerController::class , 'filteredUsersFromHm' ]);
+        Route::post('/savefinger', [FingerController::class , 'saveFinger' ]);
+        Route::post('/delall', [FingerController::class , 'delfingerall' ]);
+        Route::post('/delallone', [FingerController::class , 'delfingerone' ]);
+        Route::post('/em/checkfinger', [FingerController::class , 'checkFinger' ]);
+    });
 
-Route::get('/filteremphm', [FingerController::class , 'filteredUsersFromHm' ]);
-Route::post('/savefinger', [FingerController::class , 'saveFinger' ]);
-Route::post('/delall', [FingerController::class , 'delfingerall' ]);
-
-Route::post('/delallone', [FingerController::class , 'delfingerone' ]);
-
-
-Route::post('/em/checkfinger', [FingerController::class , 'checkFinger' ]);
-Route::get('/testacl', [HistoriesController::class , 'filteredUsersTest' ]);
+    Route::get('/testacl', [HistoriesController::class , 'filteredUsersTest' ])->middleware('permission:list histories');
+});
 
 // Device API — protected by Sanctum personal access token
 Route::middleware('auth:sanctum')->prefix('device')->group(function () {

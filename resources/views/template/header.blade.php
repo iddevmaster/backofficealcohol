@@ -59,7 +59,7 @@
                                 </svg>
                                 โปรไฟล์ของฉัน
                             </a>
-                            <a href="javascript:void(0)"
+                            <a href="{{ route('profile.edit') }}"
                                 class="flex items-center px-4 py-2 text-sm text-secondary-700 hover:bg-secondary-50">
                                 <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

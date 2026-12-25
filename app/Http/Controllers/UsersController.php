@@ -145,7 +145,10 @@ class UsersController extends Controller implements HasMiddleware
         $this->ensureAssignableRole($request->validated('role_id'));
 
         $data = $request->validated();
-        $data['status'] = $request->boolean('status');
+        // ฟอร์มแก้ไขไม่มีช่องสถานะ เปลี่ยนสถานะเฉพาะเมื่อส่งค่ามา
+        if ($request->has('status')) {
+            $data['status'] = $request->boolean('status');
+        }
 
         // ถ้าไม่กรอกรหัสผ่านใหม่ อย่าทับของเดิม
         if (empty($data['password'])) {

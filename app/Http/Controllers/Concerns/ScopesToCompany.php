@@ -2,16 +2,18 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Support\CompanyScope;
+
 /** เจ้าหน้าที่บริษัทจัดการได้เฉพาะข้อมูลภายในบริษัทของตัวเอง (SDS UC02-UC04) */
 trait ScopesToCompany
 {
     protected function isCompanyUser(): bool
     {
-        return ! auth()->user()->hasRole(['super-admin', 'admin']);
+        return CompanyScope::id() !== null;
     }
 
     protected function ensureOwnCompany($orgId): void
     {
-        abort_if($this->isCompanyUser() && (! $orgId || (int) $orgId !== (int) auth()->user()->org_id), 403);
+        CompanyScope::ensure($orgId);
     }
 }

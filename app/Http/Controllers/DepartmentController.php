@@ -78,20 +78,9 @@ class DepartmentController extends Controller implements HasMiddleware
 
         $data = $request->validated();
 
-        // ดึงสาขาเพื่อหา org_id
-        $branch = Branches::findOrFail($data['brn_id']);
-        $org = Organization::findOrFail($branch->org_id);
-        $orgCode = $org->org_code;
-
-        // เลขลำดับถัดจากรหัสสูงสุดของบริษัท (นับจำนวนอย่างเดียวจะได้รหัสซ้ำหลังลบฝ่าย)
-        $last = Department::whereHas('branches', function ($q) use ($org) {
-            $q->where('org_id', $org->id);
-        })->pluck('dpm_id')
-            ->map(fn($code) => preg_match('/D(\d+)$/', $code, $m) ? (int) $m[1] : 0)
-            ->max();
-
         // เจน dpm_id: org_code + D + ลำดับ (IDDD001)
-        $data['dpm_id'] = $orgCode . 'D' . str_pad($last + 1, 3, '0', STR_PAD_LEFT);
+        $branch = Branches::findOrFail($data['brn_id']);
+        $data['dpm_id'] = Department::nextCode(Organization::findOrFail($branch->org_id));
 
         Department::create($data);
         return redirect()->route('departments.index')->with('success', 'บันทึกข้อมูลสำเร็จ');

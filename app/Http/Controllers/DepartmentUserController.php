@@ -9,6 +9,7 @@ use App\Models\Department;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use App\Models\Branches;
+use App\Models\Organization;
 
 class DepartmentUserController extends Controller
 {
@@ -57,7 +58,9 @@ $departments = Department::with('branches')
     {
         $this->ensureOwnCompany(Branches::find($request->validated('brn_id'))?->org_id);
 
-        Department::create($request->validated());
+        $data = $request->validated();
+        $data['dpm_id'] = Department::nextCode(Organization::findOrFail(Branches::findOrFail($data['brn_id'])->org_id));
+        Department::create($data);
         return redirect()->route('departmentsUser.index')->with('success', 'บันทึกข้อมูลสำเร็จ');
     }
 

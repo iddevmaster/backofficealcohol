@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\RegisterFingerprintRequest;
 use App\Http\Requests\Api\StoreAnonymousScanRequest;
@@ -23,6 +24,8 @@ use App\Helpers\HashidsHelper;
 
 class DeviceApiController extends Controller
 {
+    use ScopesToCompany;
+
     /**
      * POST /api/device/register
      *
@@ -44,6 +47,8 @@ class DeviceApiController extends Controller
                 'message' => 'Device not found',
             ], 404);
         }
+
+        $this->ensureOwnCompany(OrgDevice::where('serial_num', $request->serial_num)->value('org_id'));
 
         // Update the device
         $device->ip_address = $request->ip_address;
@@ -95,6 +100,8 @@ class DeviceApiController extends Controller
             'status' => 'required|string',
         ]);
 
+        $this->ensureOwnCompany(OrgDevice::where('serial_num', $request->device_id)->value('org_id'));
+
         $device = Device::where('serial_num', $request->device_id)->first();
 
         if ($device) {
@@ -129,6 +136,7 @@ class DeviceApiController extends Controller
                 'message' => 'Organization not found',
             ], 404);
         }
+        $this->ensureOwnCompany($org->id);
 
         $searchEmpId = $org->org_code.'E'.$empId;
 
@@ -176,6 +184,9 @@ class DeviceApiController extends Controller
             ], 404);
         }
 
+        $this->ensureOwnCompany($employee->org_id);
+        $this->ensureOwnCompany($request->org_id);
+
         $imagePath = $request->file('testing_image')
             ? $request->file('testing_image')->store('test-images', 'public')
             : null;
@@ -211,6 +222,7 @@ class DeviceApiController extends Controller
         if (! $org) {
             return response()->json(['success' => false, 'message' => 'Organization not found'], 404);
         }
+        $this->ensureOwnCompany($org->id);
 
         $query = Employee::with('fingerprints')->where('org_id', $org->id);
 
@@ -248,6 +260,7 @@ class DeviceApiController extends Controller
         if (! $org) {
             return response()->json(['success' => false, 'message' => 'Organization not found'], 404);
         }
+        $this->ensureOwnCompany($org->id);
 
         $employee = Employee::where('id', $request->employee_id)
             ->where('org_id', $org->id)
@@ -352,6 +365,8 @@ class DeviceApiController extends Controller
             ], 404);
         }
 
+        $this->ensureOwnCompany($employee->org_id);
+
         // Use updateOrCreate to avoid duplicating templates for the same finger_no
         $fingerprint = Fingerprints::updateOrCreate(
             [
@@ -398,6 +413,7 @@ class DeviceApiController extends Controller
                 'message' => 'Organization not found',
             ], 404);
         }
+        $this->ensureOwnCompany($org->id);
 
         $scannedAtUtc = Carbon::parse($request->scanned_at, 'UTC');
         $scannedAtLocal = $scannedAtUtc->setTimezone('Asia/Bangkok')->toDateTimeString();

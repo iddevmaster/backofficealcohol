@@ -7,8 +7,12 @@
         <p class="text-slate-500">Role & Permissions</p>
       </div>
       <div class="flex items-center gap-2">
+        @can('store roles')
         <button @click="openAddRole()" class="rounded bg-blue-600 text-white px-4 py-2 hover:bg-blue-700 transition font-medium">+ New Role</button>
+        @endcan
+        @can('store permissions')
         <button @click="openAddPermission()" class="rounded bg-slate-700 text-white px-4 py-2 hover:bg-slate-800 transition font-medium">+ Add Permission</button>
+        @endcan
       </div>
     </div>
 
@@ -64,6 +68,7 @@
         <div class="p-3">{{ $roles->links() }}</div>
       </section>
 
+      @can('list permissions')
       {{-- Permissions --}}
       <section class="bg-white rounded-xl shadow border">
         <div class="p-4 border-b flex items-center gap-2">
@@ -108,6 +113,7 @@
           </table>
         </div>
       </section>
+      @endcan
     </div>
 
     {{-- Modal: Add Role --}}
@@ -177,6 +183,7 @@
       </div>
     </template>
 
+    @can('store permissions')
     {{-- Modal: Add Permission --}}
     <template x-teleport="body">
       <div x-show="showPerm" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-black/50 flex items-center justify-center" style="display: none;">
@@ -212,6 +219,7 @@
         </div>
       </div>
     </template>
+    @endcan
   </div>
 
   <script>

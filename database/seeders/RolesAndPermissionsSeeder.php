@@ -55,7 +55,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'deviceslog' => ['list'],
             'employees' => ['list', 'create', 'store', 'edit', 'update', 'show', 'delete'],
             'reports' => ['access'],
-            'histories' => ['list'],
+            'histories' => ['list', 'create', 'edit', 'delete'],
             'finger' => ['list'],
             'anonymous-tests' => ['list'],
         ];

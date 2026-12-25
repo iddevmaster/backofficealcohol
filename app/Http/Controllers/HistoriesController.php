@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
+use App\Support\CompanyScope;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use App\Models\TestHistory;
 use App\Http\Requests\TeshistoriesRequest;
@@ -27,10 +30,15 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class HistoriesController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
             new Middleware('permission:list histories', only: ['index', 'show']),
+            new Middleware('permission:create histories', only: ['create', 'store']),
+            new Middleware('permission:edit histories', only: ['edit', 'update']),
+            new Middleware('permission:delete histories', only: ['destroy']),
         ];
     }
 
@@ -114,9 +122,11 @@ class HistoriesController extends Controller implements HasMiddleware
     {
         //
 
+        $scope = CompanyScope::id();
+
         return view('testhistorys.create', [
-            'employee' => Employee::orderBy('org_id')->get(),
-            'orgs' => Organization::orderBy('id')->get()
+            'employee' => Employee::when($scope !== null, fn($q) => $q->where('org_id', $scope))->orderBy('org_id')->get(),
+            'orgs' => Organization::when($scope !== null, fn($q) => $q->where('id', $scope))->orderBy('id')->get()
         ]);
     }
 
@@ -129,13 +139,16 @@ class HistoriesController extends Controller implements HasMiddleware
 
         $data = $request->validated();
 
+        // ต้องเป็นบริษัทของผู้ใช้ และพนักงานต้องอยู่ในบริษัทนั้น
+        $this->ensureOwnCompany($data['org_id']);
+        abort_unless(Employee::where('id', $data['tester_id'])->where('org_id', $data['org_id'])->exists(), 403);
 
         // รองรับค่า datetime-local "YYYY-MM-DDTHH:MM"
         // if (is_string($data['created_date'])) {
         //     $data['created_date'] = Carbon::parse($data['created_date']);
         // }
 
-        $data['testing_date'] = Carbon::now();
+        $data['testing_date'] = Carbon::now('Asia/Bangkok')->toDateTimeString();
 
         if (!empty($data['device_sn'])) {
             $orgDevice = \App\Models\OrgDevice::where('serial_num', $data['device_sn'])->first();
@@ -155,34 +168,78 @@ class HistoriesController extends Controller implements HasMiddleware
      */
     public function show(string $id): View
     {
-        $decryptedId = HashidsHelper::decode($id);
-        if ($decryptedId === null) {
-            abort(404, 'Invalid history record identifier.');
-        }
-
-        $history = TestHistory::with([
-            'employee.prefix',
-            'employee.department',
-            'employee.organization',
-            'employee.Branches',
-            'branch',
-            'organization',
-        ])->findOrFail($decryptedId);
+        $history = $this->findHistory($id);
+        $this->ensureOwnCompany($history->org_id);
 
         return view('testhistorys.show', compact('history'));
     }
 
     /**
      * Display the receipt page for a history record (route: history/receipt/{id}).
+     * /test-receipt/{id} ใช้เมธอดนี้ด้วย ผู้ที่ไม่ได้เข้าสู่ระบบเปิดได้ด้วยลิงก์จากเครื่องเป่า
      */
     public function receipt(string $id): View
+    {
+        $history = $this->findHistory($id);
+
+        if (auth()->check()) {
+            $this->ensureOwnCompany($history->org_id);
+        }
+
+        return view('testhistorys.show', compact('history'));
+    }
+
+    public function edit(string $id): View
+    {
+        $history = $this->findHistory($id);
+        $this->ensureOwnCompany($history->org_id);
+
+        return view('testhistorys.edit', [
+            'history' => $history,
+            'employees' => Employee::where('org_id', $history->org_id)->orderBy('first_name')->get(),
+        ]);
+    }
+
+    public function update(Request $request, string $id): RedirectResponse
+    {
+        $history = $this->findHistory($id);
+        $this->ensureOwnCompany($history->org_id);
+
+        $data = $request->validate([
+            'tester_id' => ['required', Rule::exists('employees', 'id')->where('org_id', $history->org_id)],
+            'alcohol_level' => ['required', 'numeric', 'between:0,10000'],
+            'testing_date' => ['required', 'date'],
+            'device_sn' => ['nullable', 'string', 'max:191'],
+        ], [], [
+            'tester_id' => 'พนักงาน',
+            'alcohol_level' => 'ระดับแอลกอฮอล์',
+            'testing_date' => 'วันที่ตรวจ',
+            'device_sn' => 'SN เครื่อง',
+        ]);
+
+        $data['testing_date'] = Carbon::parse($data['testing_date'])->toDateTimeString();
+        $history->update($data);
+
+        return redirect()->route('histories.index')->with('success', 'บันทึกการแก้ไขแล้ว');
+    }
+
+    public function destroy(string $id): RedirectResponse
+    {
+        $history = $this->findHistory($id);
+        $this->ensureOwnCompany($history->org_id);
+        $history->delete();
+
+        return redirect()->route('histories.index')->with('success', 'ลบผลการทดสอบแล้ว');
+    }
+
+    private function findHistory(string $id): TestHistory
     {
         $decryptedId = HashidsHelper::decode($id);
         if ($decryptedId === null) {
             abort(404, 'Invalid history record identifier.');
         }
 
-        $history = TestHistory::with([
+        return TestHistory::with([
             'employee.prefix',
             'employee.department',
             'employee.organization',
@@ -190,33 +247,8 @@ class HistoriesController extends Controller implements HasMiddleware
             'branch',
             'organization',
         ])->findOrFail($decryptedId);
-
-        return view('testhistorys.show', compact('history'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
-    }
     public function filteredUsersTest(Request $request): JsonResponse
     {
 
@@ -229,7 +261,7 @@ class HistoriesController extends Controller implements HasMiddleware
         //     ], 
         $datas = [];
 
-        $data = TestHistory::where('org_id', 1)->get();
+        $data = TestHistory::where('org_id', CompanyScope::id() ?? 1)->get();
 
         foreach ($data as $index => $tests) {
             $getpem = Employee::where('id', $tests->tester_id)->first();

@@ -12,7 +12,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $today = Carbon::today();
+        $today = Carbon::today('Asia/Bangkok'); // วันตามเวลาไทย ให้ตรงกับ testing_date
         $user = auth()->user();
         $orgId = $user ? $user->org_id : null;
 
@@ -51,7 +51,7 @@ class DashboardController extends Controller
         // Trends (Tests Volume over last 7 days)
         $last7Days = collect();
         for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::today()->subDays($i);
+            $date = $today->copy()->subDays($i);
             
             $last7Days->push([
                 'date' => $date->format('Y-m-d'),
@@ -105,7 +105,7 @@ class DashboardController extends Controller
         $month = $filters['month'] ?? null;
 
         if (!$from && !$to) {
-            $start = Carbon::createFromFormat('Y-m-d', ($month ?: now()->format('Y-m')).'-01');
+            $start = Carbon::createFromFormat('Y-m-d', ($month ?: now('Asia/Bangkok')->format('Y-m')).'-01');
             $from = $start->toDateString();
             $to = $start->endOfMonth()->toDateString();
         }

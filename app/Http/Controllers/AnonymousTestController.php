@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ScopesToCompany;
+use App\Support\CompanyScope;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Models\AnonymousTest;
@@ -16,10 +18,12 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class AnonymousTestController extends Controller implements HasMiddleware
 {
+    use ScopesToCompany;
+
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:list anonymous-tests', only: ['index', 'show', 'receipt']),
+            new Middleware('permission:list anonymous-tests', only: ['index', 'show', 'receipt', 'destroy']),
         ];
     }
 
@@ -33,7 +37,8 @@ class AnonymousTestController extends Controller implements HasMiddleware
         $dateTo = $request->get('date_to');
         $status = $request->get('status');
 
-        $query = AnonymousTest::with(['organization', 'device']);
+        $query = AnonymousTest::with(['organization', 'device'])
+            ->when($this->isCompanyUser(), fn($query) => $query->where('org_id', CompanyScope::id()));
 
         if ($q) {
             $query->where(function ($query) use ($q) {
@@ -83,6 +88,7 @@ class AnonymousTestController extends Controller implements HasMiddleware
             'organization',
             'device'
         ])->findOrFail($decryptedId);
+        $this->ensureOwnCompany($history->org_id);
 
         return view('anonymoustests.show', compact('history'));
     }
@@ -106,6 +112,7 @@ class AnonymousTestController extends Controller implements HasMiddleware
         }
 
         $test = AnonymousTest::findOrFail($decryptedId);
+        $this->ensureOwnCompany($test->org_id);
         $test->delete();
 
         return redirect()->route('anonymous-tests.index')

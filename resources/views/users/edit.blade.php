@@ -1,5 +1,5 @@
 <x-app-layout>
-<h1 class="text-xl font-semibold mb-4">แก้ไขสาขา</h1>
+<h1 class="text-xl font-semibold mb-4">แก้ไขผู้ใช้</h1>
 <form action="{{ route('users.update', $user) }}" method="post" class="bg-white p-6 rounded-lg border max-w-3xl mx-auto">
   @csrf @method('PUT')
   @include('users._form', ['user' => $user])

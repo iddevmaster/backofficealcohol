@@ -29,6 +29,7 @@ use App\Http\Controllers\UsersController;
 use App\Models\Branches;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Support\CompanyScope;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 
@@ -67,7 +68,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:store departments'])
         ->name('departmentsUser.store');
 
-    Route::get('/departments/show', [DepartmentUserController::class, 'show'])
+    Route::get('/departments/show/{department}', [DepartmentUserController::class, 'show'])
         ->middleware(['auth', 'permission:show departments'])
         ->name('departmentsUser.show');
 
@@ -79,8 +80,8 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:update departments'])
         ->name('departmentsUser.update');
 
-    Route::DELETE('/departments/{id}', [DepartmentUserController::class, 'destroy'])
-        ->middleware(['auth', 'permission:destroy departments'])
+    Route::DELETE('/departments/{department}', [DepartmentUserController::class, 'destroy'])
+        ->middleware(['auth', 'permission:delete departments'])
         ->name('departmentsUser.destroy');
 
     // Branches แยก route
@@ -95,7 +96,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:store branches'])
         ->name('branchesUser.store');
 
-    Route::get('/branches/show', [BranchesUserController::class, 'show'])
+    Route::get('/branches/show/{branch}', [BranchesUserController::class, 'show'])
         ->middleware(['auth', 'permission:show branches'])
         ->name('branchesUser.show');
 
@@ -103,12 +104,12 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:edit branches'])
         ->name('branchesUser.edit');
 
-    Route::put('branches/{department}', [BranchesUserController::class, 'update'])
+    Route::put('branches/{branch}', [BranchesUserController::class, 'update'])
         ->middleware(['auth', 'permission:update branches'])
         ->name('branchesUser.update');
 
-    Route::DELETE('/branches/{id}', [BranchesUserController::class, 'destroy'])
-        ->middleware(['auth', 'permission:destroy branches'])
+    Route::DELETE('/branches/{branch}', [BranchesUserController::class, 'destroy'])
+        ->middleware(['auth', 'permission:delete branches'])
         ->name('branchesUser.destroy');
 
     //   Route::resource('/roles', RoleUserController::class)->names('roles');
@@ -117,6 +118,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:list roles'])
         ->name('rolesUser.index');
     Route::get('/roles/create', [RoleUserController::class, 'create'])
+        ->middleware('permission:create roles')
         ->name('rolesUser.create');
 
     Route::POST('/roles', [RoleUserController::class, 'store'])
@@ -135,7 +137,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:update roles'])
         ->name('rolesUser.update');
 
-    Route::DELETE('/roles/{id}', [RoleUserController::class, 'destroy'])
+    Route::DELETE('/roles/{role}', [RoleUserController::class, 'destroy'])
         ->middleware(['auth', 'permission:delete roles'])
         ->name('rolesUser.destroy');
 
@@ -150,7 +152,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:store users'])
         ->name('usersUser.store');
 
-    Route::get('/usersUser/show', [UsersByUsersController::class, 'show'])
+    Route::get('/usersUser/show/{user}', [UsersByUsersController::class, 'show'])
         ->middleware(['auth', 'permission:show users'])
         ->name('usersUser.show');
 
@@ -162,7 +164,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['auth', 'permission:update users'])
         ->name('usersUser.update');
 
-    Route::DELETE('/usersUser/{id}', [UsersByUsersController::class, 'destroy'])
+    Route::DELETE('/usersUser/{user}', [UsersByUsersController::class, 'destroy'])
         ->middleware(['auth', 'permission:delete users'])
         ->name('usersUser.destroy');
 
@@ -190,7 +192,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/admin/org-devices/{org_device}/set-pwd', [OrgDeviceController::class, 'setPwd'])->name('org-devices.set-pwd');
 
     Route::get('/admin/access', [RoleController::class, 'dashboard'])->name('access.dashboard')
-        ->middleware('permission:list permissions');
+        ->middleware('permission:list roles');
     Route::get('/report/alcohol/export', [ReportController::class, 'export'])
         ->name('report.alcohol.export');
     Route::get('/report/alcohol/pdf', [ReportController::class, 'exportPdf'])
@@ -208,17 +210,25 @@ Route::middleware('auth')->group(function () {
     Route::resource('/device-scans', DeviceScanController::class);
     Route::resource('/finger', FingerController::class);
 
-    Route::get('/api/orgs/{org}/branches', fn ($org) => Branches::where('org_id', $org)->orderBy('name')->get(['id', 'name'])
-    )->middleware(['web', 'auth'])->name('api.org.branches');
+    Route::get('/api/orgs/{org}/branches', function ($org) {
+        CompanyScope::ensure($org);
+
+        return Branches::where('org_id', $org)->orderBy('name')->get(['id', 'name']);
+    })->middleware(['web', 'auth'])->name('api.org.branches');
 
     Route::get('/api/branches/{brn}/departments', function ($brn) {
+        CompanyScope::ensure(Branches::find($brn)?->org_id);
+
         // กรองให้ชัด: dept ต้องอยู่ใต้ branch นี้
         return Department::where('brn_id', $brn)->orderBy('name')->get(['id', 'name']);
     })->middleware(['web', 'auth'])->name('api.branch.departments');
 
     //
-    Route::get('/api/orgs/{org}/employee', fn ($org) => Employee::where('org_id', $org)->orderBy('first_name')->get(['id', 'first_name', 'last_name'])
-    )->middleware(['web', 'auth'])->name('api.org.employee');
+    Route::get('/api/orgs/{org}/employee', function ($org) {
+        CompanyScope::ensure($org);
+
+        return Employee::where('org_id', $org)->orderBy('first_name')->get(['id', 'first_name', 'last_name']);
+    })->middleware(['web', 'auth'])->name('api.org.employee');
 
 });
 

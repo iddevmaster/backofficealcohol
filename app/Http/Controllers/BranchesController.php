@@ -79,17 +79,7 @@ class BranchesController extends Controller implements HasMiddleware
 
         $data = $request->validated();
 
-        // ดึงข้อมูลองค์กรเพื่อเอา org_code
-        $org = Organization::findOrFail($data['org_id']);
-        $orgCode = $org->org_code;
-
-        // เลขลำดับถัดจากรหัสสูงสุด (นับจำนวนอย่างเดียวจะได้รหัสซ้ำหลังลบสาขา)
-        $last = Branches::where('org_id', $org->id)->pluck('brn_id')
-            ->map(fn($code) => preg_match('/B(\d+)$/', $code, $m) ? (int) $m[1] : 0)
-            ->max();
-
-        // เจน brn_id: org_code + B + ลำดับ (IDDB001)
-        $data['brn_id'] = $orgCode . 'B' . str_pad($last + 1, 3, '0', STR_PAD_LEFT);
+        $data['brn_id'] = Branches::nextCode(Organization::findOrFail($data['org_id']));
 
         Branches::create($data);
         return redirect()->route('branches.index')->with('success', 'บันทึกข้อมูลสาขาสำเร็จ');

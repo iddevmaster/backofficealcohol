@@ -1,5 +1,5 @@
 <x-app-layout>
-<h1 class="text-xl font-semibold mb-4">เพิ่มแผนก</h1>
+<h1 class="text-xl font-semibold mb-4">เพิ่มผู้ใช้</h1>
 <form action="{{ route('users.store') }}" method="post" class="bg-white p-6 rounded-lg border max-w-3xl mx-auto">
   @include('users._form', ['user' => new \App\Models\User()])
   <div class="mt-6 flex gap-2">

@@ -98,7 +98,10 @@ $users = User::query()
         $this->ensureOwnCompany($request->validated('org_id'));
         abort_if($this->isCompanyUser() && !Role::where('org_id', auth()->user()->org_id)->whereKey($request->validated('role_id'))->exists(), 403);
         $data = $request->validated();
-        $data['status'] = $request->boolean('status');
+        // ฟอร์มแก้ไขไม่มีช่องสถานะ เปลี่ยนสถานะเฉพาะเมื่อส่งค่ามา
+        if ($request->has('status')) {
+            $data['status'] = $request->boolean('status');
+        }
 
         // ถ้าไม่กรอกรหัสผ่านใหม่ อย่าทับของเดิม
         if (empty($data['password'])) {
